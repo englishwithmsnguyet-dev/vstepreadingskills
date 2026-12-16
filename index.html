@@ -19266,7 +19266,7 @@ const mockTestPassages = [
     }
 ];</script>
     <!-- Hệ Thống Chậu Hoa VSTEP 8 Loài Hoa -->
-    <link rel="stylesheet" href="flower_garden.css?v=20261216_v2">
+    <link rel="stylesheet" href="flower_garden.css?v=20261216_v3">
 </head>
 
 <body>
@@ -22204,19 +22204,22 @@ function speakEnglishWord(word, triggerBtn = null) {
 
     // Tier 1: Real Native Human Studio Recording (US Native Accent)
     const humanAudioUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanWord)}&type=2`;
-    activeHumanAudioPlayer = new Audio(humanAudioUrl);
+    const thisPlayer = new Audio(humanAudioUrl);
+    activeHumanAudioPlayer = thisPlayer;
 
     let played = false;
-    activeHumanAudioPlayer.play().then(() => {
+    thisPlayer.play().then(() => {
         played = true;
     }).catch(err => {
+        // Ignore superseded audio when user quickly hovers/clicks another word
+        if (activeHumanAudioPlayer !== thisPlayer) return;
         console.log("Tier 1 audio playback fallback to Tier 2:", err);
         fallbackNativeTTS(cleanWord);
     });
 
     // Timeout safety fallback
     setTimeout(() => {
-        if (!played && activeHumanAudioPlayer && activeHumanAudioPlayer.paused) {
+        if (!played && activeHumanAudioPlayer === thisPlayer && thisPlayer.paused) {
             fallbackNativeTTS(cleanWord);
         }
     }, 1200);
@@ -26405,138 +26408,323 @@ async function fetchPhoneticForWord(word) {
     return null;
 }
 
-// 14. Vocabulary Clicks Tooltips Database Sync
+// 14. Vocabulary Hover & Click Tooltips (Auto-Pronounce + Meaning Lookup)
+let __localVocabIndex = null;
+const __wordLookupCache = new Map();
+let __vocabLookupSeq = 0;
+
+function lookupLocalVocab(lowerWord) {
+    if (!__localVocabIndex) {
+        __localVocabIndex = new Map();
+        const addEntry = (w, pos, phonetic, mean) => {
+            if (!w || !mean) return;
+            const key = String(w).trim().toLowerCase();
+            if (key && !__localVocabIndex.has(key)) {
+                __localVocabIndex.set(key, {
+                    pos: pos || "",
+                    phonetic: phonetic || "",
+                    mean: mean
+                });
+            }
+        };
+        if (typeof vocabData !== 'undefined') {
+            for (const k in vocabData) {
+                const v = vocabData[k];
+                if (v) addEntry(k, v.pos, v.phonetic, v.mean);
+            }
+        }
+        if (typeof readingPracticesData !== 'undefined') {
+            for (const rpKey in readingPracticesData) {
+                const rp = readingPracticesData[rpKey];
+                if (rp && Array.isArray(rp.vocab)) {
+                    rp.vocab.forEach(v => addEntry(v.word, v.pos, v.ipa, v.meaning));
+                }
+            }
+        }
+        if (typeof dangsData !== 'undefined') {
+            for (const dKey in dangsData) {
+                const dang = dangsData[dKey];
+                if (dang && Array.isArray(dang.practices)) {
+                    dang.practices.forEach(p => {
+                        if (p && Array.isArray(p.vocabulary)) {
+                            p.vocabulary.forEach(v => addEntry(v.word, v.pos, v.ipa, v.meaning));
+                        }
+                    });
+                }
+            }
+        }
+        if (typeof skillPracticesData !== 'undefined') {
+            for (const sKey in skillPracticesData) {
+                const list = skillPracticesData[sKey];
+                if (Array.isArray(list)) {
+                    list.forEach(p => {
+                        if (p && Array.isArray(p.vocabulary)) {
+                            p.vocabulary.forEach(v => addEntry(v.word, v.pos, v.ipa, v.meaning));
+                        }
+                    });
+                }
+            }
+        }
+    }
+    return __localVocabIndex.get(lowerWord) || null;
+}
+
+function extractEnglishWordAtPoint(clientX, clientY) {
+    let textNode = null;
+    let offset = 0;
+    if (document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(clientX, clientY);
+        if (r && r.startContainer && r.startContainer.nodeType === Node.TEXT_NODE) {
+            textNode = r.startContainer;
+            offset = r.startOffset;
+        }
+    } else if (document.caretPositionFromPoint) {
+        const pos = document.caretPositionFromPoint(clientX, clientY);
+        if (pos && pos.offsetNode && pos.offsetNode.nodeType === Node.TEXT_NODE) {
+            textNode = pos.offsetNode;
+            offset = pos.offset;
+        }
+    }
+    if (!textNode || !textNode.textContent) return null;
+
+    const text = textNode.textContent;
+    const letterOrJoin = /[\p{L}'-]/u;
+    if (offset >= text.length && offset > 0) {
+        offset = text.length - 1;
+    } else if (offset > 0 && !letterOrJoin.test(text[offset]) && letterOrJoin.test(text[offset - 1])) {
+        offset--;
+    }
+    if (!letterOrJoin.test(text[offset] || "")) return null;
+
+    // Expand across Unicode letters so accented Vietnamese words stay whole and are rejected
+    let start = offset;
+    while (start > 0 && letterOrJoin.test(text[start - 1])) start--;
+    let end = offset + 1;
+    while (end < text.length && letterOrJoin.test(text[end])) end++;
+
+    const rawWord = text.substring(start, end);
+    const cleanWord = rawWord.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "");
+    if (cleanWord.length < 2 || cleanWord.length > 35 || !/^[A-Za-z]+(?:['-][A-Za-z]+)*$/.test(cleanWord)) {
+        return null;
+    }
+
+    // Confirm pointer actually sits over the word box (caretRangeFromPoint snaps from far margin)
+    const wordRange = document.createRange();
+    wordRange.setStart(textNode, start);
+    wordRange.setEnd(textNode, end);
+    const rect = wordRange.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return null;
+    const pad = 6;
+    if (clientX < rect.left - pad || clientX > rect.right + pad || clientY < rect.top - pad || clientY > rect.bottom + pad) {
+        return null;
+    }
+
+    return { word: cleanWord, rect, textNode, start };
+}
+
 function bindVocabularyClickTooltips() {
     const vocabTerms = document.querySelectorAll('.vocab-term');
     vocabTerms.forEach(term => {
+        if (term.dataset.vocabBound) return;
+        term.dataset.vocabBound = '1';
         term.addEventListener('click', (e) => {
             if (!term.classList.contains('active')) return;
-            
             e.stopPropagation();
-            playSound('chime');
-            
             const word = term.dataset.word;
-            const data = vocabData[word.toLowerCase()];
-            
-            if (data) {
-                state.tooltipJustShown = true;
-                
-                // Populate tooltip contents
-                elements.tooltipWord.textContent = word;
-                elements.tooltipPos.textContent = `(${data.pos})`;
-                elements.tooltipPhonetic.textContent = data.phonetic;
-                elements.tooltipMean.textContent = data.mean;
-                
-                // Position Tooltip element
-                const rect = term.getBoundingClientRect();
-                const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
-                const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-                
-                elements.vocabTooltip.style.left = `${rect.left + scrollLeft}px`;
-                elements.vocabTooltip.style.top = `${rect.bottom + scrollTop + 8}px`;
-                elements.vocabTooltip.classList.remove('hidden');
-                
-                // Set data properties on save button
-                elements.tooltipSaveBtn.dataset.word = word;
-                elements.tooltipSaveBtn.dataset.pos = data.pos;
-                elements.tooltipSaveBtn.dataset.phonetic = data.phonetic;
-                elements.tooltipSaveBtn.dataset.mean = data.mean;
-                
-                // Toggle Save button visibility based on existing saves
-                const isAlreadySaved = state.savedWords.some(w => w.word.toLowerCase() === word.toLowerCase());
-                if (isAlreadySaved) {
-                    elements.tooltipSaveBtn.classList.add('hidden');
-                    elements.tooltipSavedBadge.classList.remove('hidden');
-                } else {
-                    elements.tooltipSaveBtn.classList.remove('hidden');
-                    elements.tooltipSavedBadge.classList.add('hidden');
-                }
-            }
+            if (!word) return;
+            const rect = term.getBoundingClientRect();
+            showFloatingWordDefinition(word, rect.left + rect.width / 2, rect.bottom, { anchorRect: rect, speak: true, fromHover: false });
         });
     });
-    
-    // Global single click on ANY word inside reading passages to auto-translate and show definition card!
-    document.addEventListener('click', async (e) => {
-        // Prevent trigger if clicking on menus, buttons, modals, input elements, or active tooltips
-        if (e.target.closest('#vocab-saver-toolbar') || 
-            e.target.closest('#vocab-tooltip') || 
-            e.target.closest('button') || 
-            e.target.closest('input') || 
-            e.target.closest('a') || 
-            e.target.closest('.color-dot') || 
-            e.target.closest('.vocab-term') || 
-            e.target.closest('.scan-clickable') || 
-            e.target.closest('.sidebar-menu') || 
+
+    // Guard document-level listeners so repeated calls from switchSkimExample/switchScanExample never duplicate them
+    if (window.__vocabTooltipDocBound) return;
+    window.__vocabTooltipDocBound = true;
+
+    const HOVER_READING_SELECTOR = '.practice-passage, .passage-box, .skim-text-container, .eye-passage-line, .rp-passage-body, .cbt-passage-body, .exam-passage-panel, .reading-passage, .practice-question, .rp-qtext-en, .cbt-q-prompt, .practice-option, .mini-option, .mini-quiz-option, .rp-opt-text, .cbt-option, .vocab-term, .theory-mini-quiz';
+    const HOVER_EXCLUDE_SELECTOR = '.practice-feedback, .practice-translation, .translation-box, .mini-feedback, .rp-passage-trans-box, .rp-q-trans, .vocab-list-box, .practice-actions, .practice-report-modal, input, textarea, select';
+
+    let hoverOpenTimer = null;
+    let hoverHideTimer = null;
+    let activeHoverNode = null;
+    let activeHoverStart = -1;
+    let activeHoverWord = '';
+    let isPointerInsideTooltip = false;
+    let tooltipOpenedByHover = false;
+
+    const cancelHoverTimers = () => {
+        clearTimeout(hoverOpenTimer);
+        clearTimeout(hoverHideTimer);
+        hoverOpenTimer = null;
+        hoverHideTimer = null;
+    };
+
+    const hideHoverTooltip = (delay = 0) => {
+        clearTimeout(hoverOpenTimer);
+        hoverOpenTimer = null;
+        if (delay <= 0) {
+            clearTimeout(hoverHideTimer);
+            hoverHideTimer = null;
+            if (tooltipOpenedByHover && elements.vocabTooltip) {
+                elements.vocabTooltip.classList.add('hidden');
+            }
+            tooltipOpenedByHover = false;
+            activeHoverNode = null;
+            activeHoverStart = -1;
+            activeHoverWord = '';
+            return;
+        }
+        if (hoverHideTimer) return;
+        hoverHideTimer = setTimeout(() => {
+            hoverHideTimer = null;
+            if (!isPointerInsideTooltip && tooltipOpenedByHover && elements.vocabTooltip) {
+                elements.vocabTooltip.classList.add('hidden');
+                tooltipOpenedByHover = false;
+                activeHoverNode = null;
+                activeHoverStart = -1;
+                activeHoverWord = '';
+            }
+        }, delay);
+    };
+
+    if (elements.vocabTooltip) {
+        elements.vocabTooltip.addEventListener('mouseenter', () => {
+            isPointerInsideTooltip = true;
+            clearTimeout(hoverHideTimer);
+            hoverHideTimer = null;
+        });
+        elements.vocabTooltip.addEventListener('mouseleave', () => {
+            isPointerInsideTooltip = false;
+            if (tooltipOpenedByHover) hideHoverTooltip(260);
+        });
+    }
+
+    // Desktop hover on any English word inside reading passages/questions: pronounce + show meaning
+    document.addEventListener('mousemove', (e) => {
+        if (e.buttons !== 0) {
+            hideHoverTooltip(0);
+            return;
+        }
+        const target = e.target;
+        if (!target || target.nodeType !== 1) return;
+
+        if (target.closest('#vocab-tooltip')) {
+            isPointerInsideTooltip = true;
+            clearTimeout(hoverHideTimer);
+            hoverHideTimer = null;
+            return;
+        }
+        isPointerInsideTooltip = false;
+
+        if (target.closest('#vocab-saver-toolbar') || target.closest('#name-modal')) {
+            hideHoverTooltip(0);
+            return;
+        }
+
+        const selObj = window.getSelection();
+        if (selObj && !selObj.isCollapsed && selObj.toString().trim().length > 0) {
+            hideHoverTooltip(0);
+            return;
+        }
+
+        if (!target.closest(HOVER_READING_SELECTOR) || target.closest(HOVER_EXCLUDE_SELECTOR)) {
+            if (tooltipOpenedByHover) hideHoverTooltip(300);
+            else {
+                clearTimeout(hoverOpenTimer);
+                hoverOpenTimer = null;
+            }
+            return;
+        }
+
+        const hit = extractEnglishWordAtPoint(e.clientX, e.clientY);
+        if (!hit) {
+            if (tooltipOpenedByHover) hideHoverTooltip(320);
+            else {
+                clearTimeout(hoverOpenTimer);
+                hoverOpenTimer = null;
+            }
+            return;
+        }
+
+        clearTimeout(hoverHideTimer);
+        hoverHideTimer = null;
+
+        if (hit.textNode === activeHoverNode && hit.start === activeHoverStart && hit.word.toLowerCase() === activeHoverWord) {
+            return;
+        }
+
+        clearTimeout(hoverOpenTimer);
+        const cx = e.clientX;
+        const cy = e.clientY;
+        hoverOpenTimer = setTimeout(() => {
+            hoverOpenTimer = null;
+            const currentSel = window.getSelection();
+            if (currentSel && !currentSel.isCollapsed && currentSel.toString().trim().length > 0) return;
+            activeHoverNode = hit.textNode;
+            activeHoverStart = hit.start;
+            activeHoverWord = hit.word.toLowerCase();
+            tooltipOpenedByHover = true;
+            showFloatingWordDefinition(hit.word, cx, cy, { anchorRect: hit.rect, speak: true, fromHover: true });
+        }, 260);
+    }, { passive: true });
+
+    document.addEventListener('mousedown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#vocab-tooltip')) return;
+        hideHoverTooltip(0);
+    }, { passive: true });
+
+    window.addEventListener('scroll', () => {
+        if (tooltipOpenedByHover) hideHoverTooltip(0);
+    }, { passive: true, capture: true });
+
+    // Single click / mobile tap on ANY English word inside reading passages to pronounce + show meaning
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('#vocab-saver-toolbar') ||
+            e.target.closest('#vocab-tooltip') ||
+            e.target.closest('button') ||
+            e.target.closest('input') ||
+            e.target.closest('a') ||
+            e.target.closest('.color-dot') ||
+            e.target.closest('.vocab-term') ||
+            e.target.closest('.scan-clickable') ||
+            e.target.closest('.sidebar-menu') ||
             e.target.closest('.sidebar-header') ||
             e.target.closest('.lesson-group-header') ||
             e.target.closest('#name-modal')) {
             return;
         }
-        
-        // Only trigger inside primary curriculum views and stats cockpit
+
         if (!e.target.closest('.content-section') && !e.target.closest('.dashboard-cockpit')) {
             return;
         }
-        
-        // Prevent single-word translation popups if there is an active text selection drag
+
         const selObj = window.getSelection();
         if (selObj && !selObj.isCollapsed && selObj.toString().trim().length > 0) {
             return;
         }
-        
-        // Extract clicked text node and offset
-        let textNode = null;
-        let offset = 0;
-        if (document.caretRangeFromPoint) {
-            const r = document.caretRangeFromPoint(e.clientX, e.clientY);
-            if (r && r.startContainer && r.startContainer.nodeType === Node.TEXT_NODE) {
-                textNode = r.startContainer;
-                offset = r.startOffset;
-            }
-        } else if (document.caretPositionFromPoint) {
-            const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
-            if (pos && pos.offsetNode && pos.offsetNode.nodeType === Node.TEXT_NODE) {
-                textNode = pos.offsetNode;
-                offset = pos.offset;
-            }
-        }
-        
-        if (textNode) {
-            const text = textNode.textContent;
-            if (offset > 0 && offset === text.length && !/[A-Za-z]/.test(text[offset])) {
-                offset--;
-            }
-            // Detect word boundaries including hyphen and apostrophe
-            let start = offset;
-            while (start > 0 && /[A-Za-z'-]/.test(text[start - 1])) {
-                start--;
-            }
-            let end = offset;
-            while (end < text.length && /[A-Za-z'-]/.test(text[end])) {
-                end++;
-            }
-            
-            const rawWord = text.substring(start, end).trim();
-            const cleanWord = rawWord.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "").trim();
-            
-            // Ensure clicked word is a valid English word string (between 2 and 35 letters)
-            if (cleanWord.length >= 2 && cleanWord.length <= 35 && /^[A-Za-z'-]+$/.test(cleanWord)) {
-                showFloatingWordDefinition(cleanWord, e.clientX, e.clientY);
-            }
+
+        const hit = extractEnglishWordAtPoint(e.clientX, e.clientY);
+        if (hit) {
+            cancelHoverTimers();
+            tooltipOpenedByHover = false;
+            activeHoverNode = hit.textNode;
+            activeHoverStart = hit.start;
+            activeHoverWord = hit.word.toLowerCase();
+            showFloatingWordDefinition(hit.word, e.clientX, e.clientY, { anchorRect: hit.rect, speak: true, fromHover: false });
         }
     });
-    
+
     // Bind click handler to the tooltip manual save button
     if (elements.tooltipSaveBtn) {
         elements.tooltipSaveBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             playSound('success');
-            
+
             const w = elements.tooltipSaveBtn.dataset.word;
             const p = elements.tooltipSaveBtn.dataset.pos;
             const ph = elements.tooltipSaveBtn.dataset.phonetic;
             const m = elements.tooltipSaveBtn.dataset.mean;
-            
+
             if (w) {
                 addWordToSavedList(w, { pos: p, phonetic: ph, mean: m });
                 elements.tooltipSaveBtn.classList.add('hidden');
@@ -26544,19 +26732,23 @@ function bindVocabularyClickTooltips() {
             }
         });
     }
-    
+
     // Bind click handler to the tooltip speak button
     if (elements.tooltipSpeakBtn) {
         elements.tooltipSpeakBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             const w = elements.tooltipWord.textContent;
             if (w) {
-                speakWord(w);
+                if (typeof speakEnglishWord === 'function') {
+                    speakEnglishWord(w, elements.tooltipSpeakBtn);
+                } else {
+                    speakWord(w);
+                }
             }
         });
     }
-    
-    // Close tooltips click elsewhere
+
+    // Close tooltips when clicking elsewhere
     document.addEventListener('click', (e) => {
         if (state.tooltipJustShown) {
             state.tooltipJustShown = false;
@@ -26564,133 +26756,146 @@ function bindVocabularyClickTooltips() {
         }
         if (!e.target.closest('#vocab-tooltip')) {
             elements.vocabTooltip.classList.add('hidden');
+            tooltipOpenedByHover = false;
+            activeHoverNode = null;
+            activeHoverStart = -1;
+            activeHoverWord = '';
         }
     });
 }
 
-// Helper: Show floating definition card for any clicked/selected word
-async function showFloatingWordDefinition(word, clientX, clientY) {
+// Helper: Show floating definition card + pronounce word on hover or click/tap
+async function showFloatingWordDefinition(word, clientX, clientY, opts = {}) {
+    if (!word || !elements.vocabTooltip) return;
+    const reqId = ++__vocabLookupSeq;
     const lowerWord = word.toLowerCase();
-    
-    // 1. Search in Reading Practice curated vocabulary (207 words)
-    let data = null;
-    if (typeof readingPracticesData !== 'undefined') {
-        for (const rpKey in readingPracticesData) {
-            const rp = readingPracticesData[rpKey];
-            if (rp && rp.vocab && Array.isArray(rp.vocab)) {
-                const found = rp.vocab.find(v => v.word.toLowerCase() === lowerWord);
-                if (found) {
-                    data = {
-                        pos: found.pos,
-                        phonetic: found.ipa,
-                        mean: found.meaning
-                    };
-                    break;
-                }
-            }
+
+    let data = lookupLocalVocab(lowerWord) || __wordLookupCache.get(lowerWord) || null;
+
+    if (!opts.fromHover) {
+        state.tooltipJustShown = true;
+    }
+
+    if (opts.speak !== false) {
+        if (typeof speakEnglishWord === 'function') {
+            speakEnglishWord(word, elements.tooltipSpeakBtn);
+        } else if (typeof speakWord === 'function') {
+            speakWord(word);
         }
     }
-    // 2. Search in pre-defined vocabData
-    if (!data && typeof vocabData !== 'undefined') {
-        data = vocabData[lowerWord];
-    }
-    
-    state.tooltipJustShown = true;
-    
-    // Ensure tooltip is child of body with fixed positioning
+
     if (elements.vocabTooltip.parentNode !== document.body) {
         document.body.appendChild(elements.vocabTooltip);
     }
     elements.vocabTooltip.style.position = 'fixed';
     elements.vocabTooltip.style.zIndex = '99999999';
-    
-    // Position floating card near click coordinates with bounds checking
+
+    // Position floating card above or below the hovered/clicked word without covering it
     const cardWidth = 260;
-    const cardHeight = 180;
-    let left = clientX - 40;
-    let top = clientY + 16;
-    
+    const cardHeight = 165;
+    const anchor = opts.anchorRect;
+    let left = (anchor ? anchor.left : clientX) - 24;
+    let top = (anchor ? anchor.bottom : clientY) + 10;
+
     if (left < 10) left = 10;
     if (left + cardWidth > window.innerWidth - 10) {
         left = window.innerWidth - cardWidth - 10;
     }
     if (top + cardHeight > window.innerHeight - 10) {
-        top = clientY - cardHeight - 10;
+        top = (anchor ? anchor.top : clientY) - cardHeight - 10;
         if (top < 10) top = 10;
     }
-    
+
     elements.vocabTooltip.style.left = `${Math.round(left)}px`;
     elements.vocabTooltip.style.top = `${Math.round(top)}px`;
-    
-    // Show loading skeleton
+
     elements.tooltipWord.textContent = word;
     elements.tooltipPos.textContent = "";
     elements.tooltipPhonetic.textContent = "";
-    elements.tooltipMean.textContent = "Đang tra cứu nghĩa...";
-    
-    // Default show save button, hide badge
+    elements.tooltipMean.textContent = data ? data.mean : "Đang tra cứu nghĩa...";
+
     elements.tooltipSaveBtn.classList.remove('hidden');
     elements.tooltipSavedBadge.classList.add('hidden');
     elements.vocabTooltip.classList.remove('hidden');
-    
-    // Populate dataset properties
+
     elements.tooltipSaveBtn.dataset.word = word;
     elements.tooltipSaveBtn.dataset.pos = "tự động dịch";
     elements.tooltipSaveBtn.dataset.phonetic = "/lookup/";
     elements.tooltipSaveBtn.dataset.mean = "";
-    
-    // Check if word is already saved in user's list
+
     const isAlreadySaved = state.savedWords.some(w => w.word.toLowerCase() === lowerWord);
     if (isAlreadySaved) {
         elements.tooltipSaveBtn.classList.add('hidden');
         elements.tooltipSavedBadge.classList.remove('hidden');
     }
-    
+
     if (data) {
-        playSound('chime');
-        elements.tooltipPos.textContent = `(${data.pos})`;
-        elements.tooltipPhonetic.textContent = data.phonetic;
+        elements.tooltipPos.textContent = data.pos ? `(${data.pos})` : "";
+        elements.tooltipPhonetic.textContent = data.phonetic || "";
         elements.tooltipMean.textContent = data.mean;
-        
-        elements.tooltipSaveBtn.dataset.pos = data.pos;
-        elements.tooltipSaveBtn.dataset.phonetic = data.phonetic;
+
+        elements.tooltipSaveBtn.dataset.pos = data.pos || "tự động dịch";
+        elements.tooltipSaveBtn.dataset.phonetic = data.phonetic || "/lookup/";
         elements.tooltipSaveBtn.dataset.mean = data.mean;
-    } else {
-        // Fetch phonetics dynamically from free DictionaryAPI first
-        const phonetic = await fetchPhoneticForWord(word);
-        const displayPhonetic = phonetic ? phonetic : "";
+        return;
+    }
+
+    // Fetch phonetic and Vietnamese meaning in parallel, ignoring stale results if user moved to another word
+    const [phonetic, translation] = await Promise.all([
+        fetchPhoneticForWord(word),
+        translateWordENtoVI(word)
+    ]);
+    if (reqId !== __vocabLookupSeq) return;
+
+    const displayPhonetic = phonetic || "";
+    if (translation) {
+        const resolved = {
+            pos: "tự động dịch",
+            phonetic: displayPhonetic,
+            mean: translation
+        };
+        __wordLookupCache.set(lowerWord, resolved);
+
+        elements.tooltipPos.textContent = "(tự động dịch)";
         elements.tooltipPhonetic.textContent = displayPhonetic;
-        elements.tooltipSaveBtn.dataset.phonetic = displayPhonetic ? displayPhonetic : "/lookup/";
-        
-        // Dynamic fetch translation from MyMemory API
-        const translation = await translateWordENtoVI(word);
-        if (translation) {
-            playSound('chime');
-            elements.tooltipPos.textContent = "(tự động dịch)";
-            elements.tooltipPhonetic.textContent = "";
-            elements.tooltipMean.textContent = translation;
-            
-            elements.tooltipSaveBtn.dataset.pos = "tự động dịch";
-            elements.tooltipSaveBtn.dataset.phonetic = "/translated/";
-            elements.tooltipSaveBtn.dataset.mean = translation;
-        } else {
-            elements.tooltipMean.textContent = "Không tìm thấy bản dịch tự động.";
-            elements.tooltipSaveBtn.classList.add('hidden');
-        }
+        elements.tooltipMean.textContent = translation;
+
+        elements.tooltipSaveBtn.dataset.pos = resolved.pos;
+        elements.tooltipSaveBtn.dataset.phonetic = displayPhonetic || "/translated/";
+        elements.tooltipSaveBtn.dataset.mean = translation;
+    } else {
+        elements.tooltipPhonetic.textContent = displayPhonetic;
+        elements.tooltipMean.textContent = "Không tìm thấy bản dịch tự động.";
+        elements.tooltipSaveBtn.classList.add('hidden');
     }
 }
 
-// Helper: Asynchronous translation from English to Vietnamese
+// Helper: Asynchronous translation from English to Vietnamese (Google GTX primary + MyMemory fallback)
 async function translateWordENtoVI(word) {
+    try {
+        const gRes = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(word)}`);
+        if (gRes.ok) {
+            const gData = await gRes.json();
+            if (Array.isArray(gData) && Array.isArray(gData[0])) {
+                const translated = gData[0].map(part => (part && part[0]) || "").join("").trim();
+                if (translated && translated.toLowerCase() !== word.toLowerCase()) {
+                    return translated;
+                }
+            }
+        }
+    } catch (e) {
+        console.warn("Google GTX translation fallback to MyMemory:", e);
+    }
+
     try {
         const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|vi`);
         const data = await res.json();
         if (data && data.responseData && data.responseData.translatedText) {
             let translated = data.responseData.translatedText.trim();
-            // Clean up same-word responses
+            if (/MYMEMORY WARNING/i.test(translated)) return null;
             if (translated.toLowerCase() === word.toLowerCase() && data.matches) {
                 for (let m of data.matches) {
-                    if (m.translation && m.translation.trim().toLowerCase() !== word.toLowerCase()) {
+                    if (m.translation && !/MYMEMORY WARNING/i.test(m.translation) && m.translation.trim().toLowerCase() !== word.toLowerCase()) {
                         translated = m.translation.trim();
                         break;
                     }
@@ -33071,8 +33276,8 @@ function renderMatchCompletionFanfare() {
 </nav>
 
     <!-- Hệ Thống Chậu Hoa VSTEP & Tích Luỹ Nước Nỗ Lực -->
-    <script src="flower_definitions.js?v=20261216_v2"></script>
-    <script src="flower_garden.js?v=20261216_v2"></script>
+    <script src="flower_definitions.js?v=20261216_v3"></script>
+    <script src="flower_garden.js?v=20261216_v3"></script>
 <!-- VSTEP-ACCESS-TRACKER:START -->
 <script src="vstep_access_tracker.js?v=20261216_loginfix" data-site-id="vstepreadingskills" data-site-name="VSTEP READING SKILLS"></script>
 <!-- VSTEP-ACCESS-TRACKER:END -->
