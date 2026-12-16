@@ -3,7 +3,14 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+<meta name="theme-color" content="#5F5AF6"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="VSTEP Reading"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="miss_nguyet.jpg"/>
 <title>VSTEP READING</title>
 <meta content="Học kỹ năng làm bài đọc VSTEP B1-B2 với các bài tập tương tác cực sinh động." name="description"/>
 <!-- Import Premium Serif Font: Merriweather for the entire page (normal & italic, all weights) -->
@@ -2238,7 +2245,9 @@ body.dark-mode .brand-text span {
 #mobile-top-nav,
 #mobile-sidebar-backdrop,
 #mobile-sidebar-close,
-#mobile-dang-switcher {
+#mobile-dang-switcher,
+#mobile-bottom-bar,
+#mobile-scroll-top {
     display: none;
 }
 
@@ -2254,7 +2263,16 @@ body.dark-mode .brand-text span {
         overflow-x: hidden;
     }
 
-    /* Sticky Mobile Top Bar */
+    /* Native-Style Frosted Mobile App Top Bar */
+    html, body {
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior-y: contain;
+    }
+
+    input, select, textarea {
+        font-size: 16px !important;
+    }
+
     #mobile-top-nav {
         display: flex;
         align-items: center;
@@ -2264,30 +2282,162 @@ body.dark-mode .brand-text span {
         top: 0;
         left: 0;
         width: 100%;
-        height: 58px;
-        padding: 0 12px;
-        background: var(--surface-solid);
+        min-height: calc(56px + env(safe-area-inset-top));
+        padding: env(safe-area-inset-top) 12px 0 12px;
+        background: rgba(255, 255, 255, 0.90);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
         border-bottom: 1px solid var(--border-color);
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
         z-index: 1200;
+    }
+
+    body.dark-mode #mobile-top-nav {
+        background: rgba(17, 24, 39, 0.90);
+    }
+
+    .mobile-app-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+
+    .mobile-app-brand img {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        object-fit: cover;
+        object-position: center 20%;
+        border: 2px solid var(--primary-color);
+        box-shadow: 0 2px 6px rgba(95, 90, 246, 0.25);
     }
 
     .mobile-menu-trigger {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
+        gap: 6px;
         background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
         color: #ffffff;
         border: none;
         border-radius: 10px;
-        padding: 8px 13px;
+        padding: 7px 11px;
         font-family: var(--font-ui);
-        font-size: 0.82rem;
+        font-size: 0.78rem;
         font-weight: 800;
         cursor: pointer;
         flex-shrink: 0;
         box-shadow: 0 3px 10px rgba(95, 90, 246, 0.28);
-        min-height: 38px;
+        min-height: 36px;
+    }
+
+    /* Native App Bottom Navigation Bar */
+    #mobile-bottom-bar {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-top: 1px solid var(--border-color);
+        box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom)) 4px;
+        z-index: 1300;
+    }
+
+    body.dark-mode #mobile-bottom-bar {
+        background: rgba(17, 24, 39, 0.94);
+        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .mobile-bottom-tab {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        background: transparent;
+        border: none;
+        padding: 5px 2px;
+        border-radius: 12px;
+        color: var(--text-muted);
+        font-family: var(--font-ui);
+        font-size: 0.67rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.18s ease;
+        min-height: 48px;
+    }
+
+    .mobile-bottom-tab i {
+        font-size: 1.15rem;
+        transition: transform 0.18s ease;
+    }
+
+    .mobile-bottom-tab:active {
+        transform: scale(0.92);
+    }
+
+    .mobile-bottom-tab.active {
+        color: var(--primary-color);
+        background: var(--primary-light);
+    }
+
+    .mobile-bottom-tab.active i {
+        transform: translateY(-1px) scale(1.08);
+    }
+
+    .mobile-bottom-tab.tab-garden.active {
+        color: #059669;
+        background: rgba(16, 185, 129, 0.12);
+    }
+
+    /* Floating Scroll-to-Top Button on Mobile */
+    #mobile-scroll-top {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        right: 14px;
+        bottom: calc(74px + env(safe-area-inset-bottom));
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        border: none;
+        background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+        color: #ffffff;
+        font-size: 0.95rem;
+        box-shadow: 0 6px 18px rgba(95, 90, 246, 0.38);
+        cursor: pointer;
+        z-index: 1250;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(12px);
+        transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #mobile-scroll-top.visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+    }
+
+    /* Hide bulky desktop Hero banner on Mobile to keep App Shell crisp */
+    .main-content > header.hero {
+        display: none !important;
+    }
+
+    /* Keep modals clean & thumb-friendly on phones */
+    #practice-report-modal .modal-content {
+        width: 95% !important;
+        padding: 18px 14px !important;
+        border-radius: 20px !important;
+        max-height: 88dvh !important;
     }
 
     .mobile-menu-trigger:active {
@@ -2483,7 +2633,7 @@ body.dark-mode .brand-text span {
     .main-content {
         width: 100%;
         max-width: 100%;
-        padding: 14px 12px 44px 12px;
+        padding: 12px 12px calc(88px + env(safe-area-inset-bottom)) 12px;
         overflow-y: visible;
     }
 
@@ -19116,7 +19266,7 @@ const mockTestPassages = [
     }
 ];</script>
     <!-- Hệ Thống Chậu Hoa VSTEP 8 Loài Hoa -->
-    <link rel="stylesheet" href="flower_garden.css?v=20261211_v2">
+    <link rel="stylesheet" href="flower_garden.css?v=20261216_v1">
 </head>
 
 <body>
@@ -19275,14 +19425,18 @@ const mockTestPassages = [
 
 <!-- Mobile Sticky Header & Drawer Backdrop (visible only on <= 900px) -->
 <div id="mobile-top-nav">
-    <button class="mobile-menu-trigger" id="mobile-menu-btn" type="button" onclick="toggleMobileSidebar()" aria-label="Mở danh mục bài học">
-        <i class="fa-solid fa-bars"></i>
-        <span>Danh mục</span>
-    </button>
+    <div class="mobile-app-brand" onclick="switchSection('trang-chu')" title="Về Trang chủ">
+        <img src="miss_nguyet.jpg" alt="Miss Nguyet"/>
+    </div>
     <div id="mobile-current-section">TRANG CHỦ</div>
-    <button id="mobile-theme-toggle" type="button" aria-label="Chuyển chế độ sáng/tối" title="Chuyển chế độ sáng/tối">
-        <i class="fa-solid fa-moon"></i>
-    </button>
+    <div style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+        <button id="mobile-theme-toggle" type="button" aria-label="Chuyển chế độ sáng/tối" title="Chuyển chế độ sáng/tối">
+            <i class="fa-solid fa-moon"></i>
+        </button>
+        <button class="mobile-menu-trigger" id="mobile-menu-btn" type="button" onclick="toggleMobileSidebar()" aria-label="Mở danh mục bài học">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+    </div>
 </div>
 <div id="mobile-sidebar-backdrop" onclick="closeMobileSidebar()"></div>
 
@@ -22462,11 +22616,48 @@ function updateMobileDangSwitcher(activeDangId) {
     });
 }
 
+function updateMobileBottomBar(sectionName, dangId) {
+    const tabs = document.querySelectorAll('#mobile-bottom-bar .mobile-bottom-tab');
+    let activeKey = 'menu';
+    if (sectionName === 'trang-chu' || sectionName === 'tong-quan') activeKey = 'home';
+    else if (sectionName && (sectionName.startsWith('skimming') || sectionName.startsWith('scanning'))) activeKey = 'skills';
+    else if (dangId || (sectionName && sectionName.startsWith('dang-'))) activeKey = 'dangs';
+    else if (sectionName === 'flower-garden') activeKey = 'garden';
+
+    tabs.forEach(t => {
+        t.classList.toggle('active', t.dataset.bottomTab === activeKey);
+    });
+}
+
+function mobileQuickGoSkills() {
+    closeMobileSidebar();
+    // Jump to Skimming practice if unlocked, else Skimming theory
+    if (state.unlockedLevel >= 0.8) {
+        switchSection('skimming-practice');
+    } else {
+        switchSection('skimming-theory');
+    }
+}
+
+function mobileQuickGoDang() {
+    closeMobileSidebar();
+    // Jump to current Dạng if already selected, otherwise highest unlocked Dạng (1..8) or Dạng 01
+    if (currentDangPracticeState && currentDangPracticeState.dangId && currentDangPracticeState.dangId.startsWith('dang-')) {
+        switchSection(currentDangPracticeState.dangId);
+        return;
+    }
+    const maxDang = Math.min(8, Math.max(1, Math.floor(state.unlockedLevel || 1)));
+    switchSection(`dang-0${maxDang}`);
+}
+
 window.openMobileSidebar = openMobileSidebar;
 window.closeMobileSidebar = closeMobileSidebar;
 window.toggleMobileSidebar = toggleMobileSidebar;
 window.updateMobileNavTitle = updateMobileNavTitle;
 window.updateMobileDangSwitcher = updateMobileDangSwitcher;
+window.updateMobileBottomBar = updateMobileBottomBar;
+window.mobileQuickGoSkills = mobileQuickGoSkills;
+window.mobileQuickGoDang = mobileQuickGoDang;
 
 // 6. Sidebar Navigation & Tab Controller
 function initSidebarNav() {
@@ -22488,10 +22679,32 @@ function initSidebarNav() {
         elements.themeToggle.addEventListener('click', () => setTimeout(syncMobileThemeIcon, 10));
     }
 
-    // Close mobile sidebar drawer on Escape key or when clicking Word Bank anchor
+    // Close mobile sidebar drawer on Escape key, swipe-left gesture, or clicking Word Bank anchor
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeMobileSidebar();
     });
+    const sidebarEl = document.querySelector('.sidebar');
+    if (sidebarEl) {
+        let touchStartX = 0;
+        let touchStartY = 0;
+        sidebarEl.addEventListener('touchstart', (e) => {
+            if (!e.touches || !e.touches[0]) return;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+        sidebarEl.addEventListener('touchend', (e) => {
+            if (!e.changedTouches || !e.changedTouches[0]) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+            if (dx < -60 && dy < 80) closeMobileSidebar();
+        }, { passive: true });
+    }
+    const scrollTopBtn = document.getElementById('mobile-scroll-top');
+    if (scrollTopBtn) {
+        window.addEventListener('scroll', () => {
+            scrollTopBtn.classList.toggle('visible', window.scrollY > 360);
+        }, { passive: true });
+    }
     document.querySelectorAll('.nav-links a.tab-link').forEach(tabLink => {
         tabLink.addEventListener('click', () => {
             closeMobileSidebar();
@@ -22677,11 +22890,12 @@ function initSidebarNav() {
                     loadDangDetail(dangId);
                 }
 
-                // Update Mobile Sticky Header title & auto-close drawer
+                // Update Mobile Sticky Header title, Bottom Bar active tab & auto-close drawer
                 const labelEl = link.querySelector('.sub-text');
                 if (labelEl) {
                     updateMobileNavTitle(labelEl.textContent);
                 }
+                updateMobileBottomBar(sectionName, dangId);
                 closeMobileSidebar();
                 
                 updateProgress();
@@ -32829,9 +33043,36 @@ function renderMatchCompletionFanfare() {
     </div>
 </div>
 
+<!-- Native-Style Mobile App Bottom Navigation Bar & Scroll-to-Top (<= 900px only) -->
+<button id="mobile-scroll-top" type="button" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })" aria-label="Lên đầu trang" title="Lên đầu trang">
+    <i class="fa-solid fa-arrow-up"></i>
+</button>
+<nav id="mobile-bottom-bar" aria-label="Điều hướng nhanh ứng dụng">
+    <button type="button" class="mobile-bottom-tab active" data-bottom-tab="home" onclick="switchSection('trang-chu')">
+        <i class="fa-solid fa-house"></i>
+        <span>Trang chủ</span>
+    </button>
+    <button type="button" class="mobile-bottom-tab" data-bottom-tab="skills" onclick="mobileQuickGoSkills()">
+        <i class="fa-solid fa-bolt"></i>
+        <span>Kỹ năng</span>
+    </button>
+    <button type="button" class="mobile-bottom-tab" data-bottom-tab="dangs" onclick="mobileQuickGoDang()">
+        <i class="fa-solid fa-list-check"></i>
+        <span>Dạng bài</span>
+    </button>
+    <button type="button" class="mobile-bottom-tab tab-garden" data-bottom-tab="garden" onclick="switchSection('flower-garden')">
+        <i class="fa-solid fa-seedling"></i>
+        <span>Chăm hoa</span>
+    </button>
+    <button type="button" class="mobile-bottom-tab" data-bottom-tab="menu" onclick="toggleMobileSidebar()">
+        <i class="fa-solid fa-bars"></i>
+        <span>Menu</span>
+    </button>
+</nav>
+
     <!-- Hệ Thống Chậu Hoa VSTEP & Tích Luỹ Nước Nỗ Lực -->
-    <script src="flower_definitions.js?v=20261211_v2"></script>
-    <script src="flower_garden.js?v=20261211_v2"></script>
+    <script src="flower_definitions.js?v=20261216_v1"></script>
+    <script src="flower_garden.js?v=20261216_v1"></script>
 <!-- VSTEP-ACCESS-TRACKER:START -->
 <script src="vstep_access_tracker.js?v=20261216_loginfix" data-site-id="vstepreadingskills" data-site-name="VSTEP READING SKILLS"></script>
 <!-- VSTEP-ACCESS-TRACKER:END -->

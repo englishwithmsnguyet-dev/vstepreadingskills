@@ -3,6 +3,7 @@
 *.docx
 *.scpt
 *.json
+!manifest.json
 temp*
 old_*.html
 original_*.html
