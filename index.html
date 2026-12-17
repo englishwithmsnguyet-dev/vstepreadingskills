@@ -23716,6 +23716,24 @@ function loadDangDetail(dangId) {
                 if (completedAll && !currentDangPracticeState.completedAt) {
                     currentDangPracticeState.completedAt = Date.now();
                 }
+                if (window.VstepAccessTracker) {
+                    const pTag = `${data.title || dangId} - PRACTICE ${(pIdx + 1).toString().padStart(2, '0')}`;
+                    if (typeof window.VstepAccessTracker.setContent === 'function') {
+                        window.VstepAccessTracker.setContent(pTag);
+                    }
+                    if (completedAll && typeof window.VstepAccessTracker.submitWork === 'function') {
+                        const tot = currentDangPracticeState.results.length;
+                        const cor = currentDangPracticeState.results.filter(r => r.isCorrect).length;
+                        const pct = tot > 0 ? Math.round((cor / tot) * 100) : 0;
+                        const doneList = currentDangPracticeState.results.map((_, i) => `PRACTICE ${(i + 1).toString().padStart(2, '0')}`).join(', ');
+                        window.VstepAccessTracker.submitWork({
+                            skill: 'READING',
+                            topic: `${data.title || dangId} (${doneList})`,
+                            result: `${cor}/${tot} (${pct}%)`,
+                            workText: `${data.title || dangId}: Hoàn thành ${tot} bài tập (${cor}/${tot} câu đúng • ${pct}%).`
+                        });
+                    }
+                }
                 updatePracticeLiveDashboard();
 
                 if (completedAll) {
@@ -26255,6 +26273,18 @@ function submitMockExam() {
 
     // Render Academic Scorecard & Tutor Report Box
     renderCBTScorecardReport(correctCount, totalCount);
+    if (window.VstepAccessTracker && typeof window.VstepAccessTracker.submitWork === 'function') {
+        const scaled = totalCount > 0 ? ((correctCount / totalCount) * 10).toFixed(1) : '0.0';
+        const mTopic = state.mockExam.isFullExam
+            ? 'READING MOCK TEST (FULL 4 PASSAGES)'
+            : `READING MOCK PASSAGE 0${(state.mockExam.currentPassageIdx || 0) + 1}`;
+        window.VstepAccessTracker.submitWork({
+            skill: 'READING',
+            topic: mTopic,
+            result: `${scaled}/10 (${correctCount}/${totalCount})`,
+            workText: `${mTopic}: Đúng ${correctCount}/${totalCount} câu (Điểm quy đổi: ${scaled}/10).`
+        });
+    }
 }
 
 function renderCBTScorecardReport(correct, total) {
@@ -30462,6 +30492,25 @@ function checkSkillPracticeAnswer(skillKey, pIdx) {
             if (completedAll && !info.completedAt) {
                 info.completedAt = Date.now();
             }
+            if (window.VstepAccessTracker) {
+                const skLabel = skillKey.toUpperCase();
+                const pTag = `${skLabel} - PRACTICE ${(pIdx + 1).toString().padStart(2, '0')}`;
+                if (typeof window.VstepAccessTracker.setContent === 'function') {
+                    window.VstepAccessTracker.setContent(pTag);
+                }
+                if (completedAll && typeof window.VstepAccessTracker.submitWork === 'function') {
+                    const tot = info.results.length;
+                    const cor = info.results.filter(r => r.isCorrect).length;
+                    const pct = tot > 0 ? Math.round((cor / tot) * 100) : 0;
+                    const doneList = info.results.map((_, i) => `PRACTICE ${(i + 1).toString().padStart(2, '0')}`).join(', ');
+                    window.VstepAccessTracker.submitWork({
+                        skill: 'READING',
+                        topic: `${skLabel} (${doneList})`,
+                        result: `${cor}/${tot} (${pct}%)`,
+                        workText: `${skLabel}: Hoàn thành ${tot} bài tập (${cor}/${tot} câu đúng • ${pct}%).`
+                    });
+                }
+            }
             updateSkillPracticeDashboard(skillKey);
 
             if (completedAll) {
@@ -30782,6 +30831,25 @@ function renderSkillPractices(skillKey) {
                 const completedAll = info.results.every(r => r.attempted);
                 if (completedAll && !info.completedAt) {
                     info.completedAt = Date.now();
+                }
+                if (window.VstepAccessTracker) {
+                    const skLabel = skillKey.toUpperCase();
+                    const pTag = `${skLabel} - PRACTICE ${(pIdx + 1).toString().padStart(2, '0')}`;
+                    if (typeof window.VstepAccessTracker.setContent === 'function') {
+                        window.VstepAccessTracker.setContent(pTag);
+                    }
+                    if (completedAll && typeof window.VstepAccessTracker.submitWork === 'function') {
+                        const tot = info.results.length;
+                        const cor = info.results.filter(r => r.isCorrect).length;
+                        const pct = tot > 0 ? Math.round((cor / tot) * 100) : 0;
+                        const doneList = info.results.map((_, i) => `PRACTICE ${(i + 1).toString().padStart(2, '0')}`).join(', ');
+                        window.VstepAccessTracker.submitWork({
+                            skill: 'READING',
+                            topic: `${skLabel} (${doneList})`,
+                            result: `${cor}/${tot} (${pct}%)`,
+                            workText: `${skLabel}: Hoàn thành ${tot} bài tập (${cor}/${tot} câu đúng • ${pct}%).`
+                        });
+                    }
                 }
                 updateSkillPracticeDashboard(skillKey);
 
