@@ -22375,7 +22375,7 @@ const passwordConfig = {
     'CB220': 3,
     'CB219': 6,
     'HEMINGWAY': 1,
-    'B212': 8,
+    'B212': 12,
     'CB211': 13,
     'ONB103': 13,
     'CB213': 12,
@@ -22766,7 +22766,7 @@ function initSidebarNav() {
                         playSound('fail');
                         if (['CB211', 'ONB103'].includes(cleanPass)) {
                             alert(`❌ Lớp ${cleanPass} chỉ được mở khóa tới Reading Mock Test. Nội dung này chưa được mở!`);
-                        } else if (cleanPass === 'CB213') {
+                        } else if (grantedLevel === 12) {
                             alert(`❌ Lớp ${cleanPass} chỉ được mở khóa tới Reading Practice 04. Nội dung này chưa được mở!`);
                         } else if (grantedLevel <= 8) {
                             alert(`❌ Lớp ${cleanPass} chỉ được truy cập tối đa tới Dạng 0${grantedLevel}. Bạn chưa đủ tiến độ!`);
