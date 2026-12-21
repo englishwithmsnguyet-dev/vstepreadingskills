@@ -23720,17 +23720,28 @@ function loadDangDetail(dangId) {
                     if (typeof window.VstepAccessTracker.setContent === 'function') {
                         window.VstepAccessTracker.setContent(pTag);
                     }
-                    if (completedAll && typeof window.VstepAccessTracker.submitWork === 'function') {
+                    if (typeof window.VstepAccessTracker.submitWork === 'function') {
+                        const attemptedItems = currentDangPracticeState.results
+                            .map((r, i) => ({ r, i }))
+                            .filter(x => x.r && x.r.attempted);
+                        const attemptedCount = attemptedItems.length;
                         const tot = currentDangPracticeState.results.length;
-                        const cor = currentDangPracticeState.results.filter(r => r.isCorrect).length;
-                        const pct = tot > 0 ? Math.round((cor / tot) * 100) : 0;
-                        const doneList = currentDangPracticeState.results.map((_, i) => `PRACTICE ${(i + 1).toString().padStart(2, '0')}`).join(', ');
-                        window.VstepAccessTracker.submitWork({
-                            skill: 'READING',
-                            topic: `${data.title || dangId} (${doneList})`,
-                            result: `${cor}/${tot} (${pct}%)`,
-                            workText: `${data.title || dangId}: Hoàn thành ${tot} bài tập (${cor}/${tot} câu đúng • ${pct}%).`
-                        });
+                        // Ghi nhận ngay khi làm đủ >= 3 câu, hoặc câu cuối, hoặc hoàn thành hết (không bắt buộc làm đủ 12/12 mới ghi!)
+                        if (completedAll || attemptedCount >= 3 || pIdx === tot - 1) {
+                            const cor = attemptedItems.filter(x => x.r.isCorrect).length;
+                            const pct = attemptedCount > 0 ? Math.round((cor / attemptedCount) * 100) : 0;
+                            const doneList = attemptedItems.map(x => `PRACTICE ${(x.i + 1).toString().padStart(2, '0')}`).join(', ');
+                            const dayTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+                            const ssoN = (() => { try { return JSON.parse(localStorage.getItem('vstep_elearning_sso_v1') || '{}').studentName || ''; } catch (_) { return ''; } })();
+                            const stSlug = String(ssoN || localStorage.getItem('studentName') || localStorage.getItem('vstep_student_name') || 'hv').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').slice(0, 26);
+                            window.VstepAccessTracker.submitWork({
+                                submissionId: `rd_${stSlug}_${String(dangId || 'dang').replace(/[^a-z0-9]/gi, '')}_${dayTag}`,
+                                skillType: 'READING',
+                                topic: `${data.title || dangId} (${doneList})`,
+                                result: `${cor}/${attemptedCount} câu đúng (${attemptedCount}/${tot} bài • ${pct}%)`,
+                                workText: `${data.title || dangId}: Đã làm ${attemptedCount}/${tot} bài (${doneList}) — Đúng ${cor}/${attemptedCount} câu (${pct}%).`
+                            });
+                        }
                     }
                 }
                 updatePracticeLiveDashboard();
@@ -30496,17 +30507,27 @@ function checkSkillPracticeAnswer(skillKey, pIdx) {
                 if (typeof window.VstepAccessTracker.setContent === 'function') {
                     window.VstepAccessTracker.setContent(pTag);
                 }
-                if (completedAll && typeof window.VstepAccessTracker.submitWork === 'function') {
+                if (typeof window.VstepAccessTracker.submitWork === 'function') {
+                    const attemptedItems = info.results
+                        .map((r, i) => ({ r, i }))
+                        .filter(x => x.r && x.r.attempted);
+                    const attemptedCount = attemptedItems.length;
                     const tot = info.results.length;
-                    const cor = info.results.filter(r => r.isCorrect).length;
-                    const pct = tot > 0 ? Math.round((cor / tot) * 100) : 0;
-                    const doneList = info.results.map((_, i) => `PRACTICE ${(i + 1).toString().padStart(2, '0')}`).join(', ');
-                    window.VstepAccessTracker.submitWork({
-                        skill: 'READING',
-                        topic: `${skLabel} (${doneList})`,
-                        result: `${cor}/${tot} (${pct}%)`,
-                        workText: `${skLabel}: Hoàn thành ${tot} bài tập (${cor}/${tot} câu đúng • ${pct}%).`
-                    });
+                    if (completedAll || attemptedCount >= 3 || pIdx === tot - 1) {
+                        const cor = attemptedItems.filter(x => x.r.isCorrect).length;
+                        const pct = attemptedCount > 0 ? Math.round((cor / attemptedCount) * 100) : 0;
+                        const doneList = attemptedItems.map(x => `PRACTICE ${(x.i + 1).toString().padStart(2, '0')}`).join(', ');
+                        const dayTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+                        const ssoN = (() => { try { return JSON.parse(localStorage.getItem('vstep_elearning_sso_v1') || '{}').studentName || ''; } catch (_) { return ''; } })();
+                        const stSlug = String(ssoN || localStorage.getItem('studentName') || localStorage.getItem('vstep_student_name') || 'hv').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').slice(0, 26);
+                        window.VstepAccessTracker.submitWork({
+                            submissionId: `rd_${stSlug}_${String(skillKey || 'sk').replace(/[^a-z0-9]/gi, '')}_${dayTag}`,
+                            skillType: 'READING',
+                            topic: `${skLabel} (${doneList})`,
+                            result: `${cor}/${attemptedCount} câu đúng (${attemptedCount}/${tot} bài • ${pct}%)`,
+                            workText: `${skLabel}: Đã làm ${attemptedCount}/${tot} bài (${doneList}) — Đúng ${cor}/${attemptedCount} câu (${pct}%).`
+                        });
+                    }
                 }
             }
             updateSkillPracticeDashboard(skillKey);
