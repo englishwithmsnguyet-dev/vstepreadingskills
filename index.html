@@ -26571,8 +26571,8 @@ function bindVocabularyClickTooltips() {
     if (window.__vocabTooltipDocBound) return;
     window.__vocabTooltipDocBound = true;
 
-    const HOVER_READING_SELECTOR = '.practice-passage, .passage-box, .skim-text-container, .eye-passage-line, .rp-passage-body, .cbt-passage-body, .exam-passage-panel, .reading-passage, .practice-question, .rp-qtext-en, .cbt-q-prompt, .practice-option, .mini-option, .mini-quiz-option, .rp-opt-text, .cbt-option, .vocab-term, .theory-mini-quiz';
-    const HOVER_EXCLUDE_SELECTOR = '.practice-feedback, .practice-translation, .translation-box, .mini-feedback, .rp-passage-trans-box, .rp-q-trans, .vocab-list-box, .practice-actions, .practice-report-modal, input, textarea, select';
+    const HOVER_READING_SELECTOR = '.practice-passage, .passage-box, .skim-text-container, .eye-passage-line, #lab-passage-text, .rp-passage-body, .cbt-passage-body, .exam-passage-panel, .reading-passage, .practice-question, .rp-qtext-en, .cbt-q-prompt, .practice-option, .mini-option, .mini-quiz-option, .rp-opt-en, .cbt-option-item, .vocab-term, .theory-mini-quiz';
+    const HOVER_EXCLUDE_SELECTOR = '.practice-feedback, .practice-translation, .translation-box, .mini-feedback, .mini-quiz-explain, .rp-passage-trans-box, .rp-q-trans, .rp-qtext-vi, .rp-opt-vi, .vocab-list-box, .practice-actions, .practice-report-modal, input, textarea, select';
 
     let hoverOpenTimer = null;
     let hoverHideTimer = null;
@@ -28436,7 +28436,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initSafely('KeywordsSortingGame', initKeywordsSortingGame);
     initSafely('SynonymMatchingGame', initSynonymMatchingGame);
     initSafely('MockVocabCards', renderMockVocabCards);
-    initSafely('MockControls', setupMockControls);
     initSafely('VocabControls', initVocabControls);
     initSafely('CertificateClose', initCertificateClose);
     initSafely('DangDetailTabs', initDangDetailTabs);
