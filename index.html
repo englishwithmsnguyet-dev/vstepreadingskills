@@ -28427,7 +28427,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const isLocked = (level < reqLevel);
             chip.classList.toggle('locked', isLocked);
             const lockEl = chip.querySelector('.chip-lock');
-            if (lockEl) lockEl.style.display = isLocked ? 'inline-block' : 'none';
+            if (lockEl) lockEl.style.setProperty('display', isLocked ? 'inline-block' : 'none', 'important');
         });
 
         // Also update the Part Switcher Tabs in Reading Practice top bar
