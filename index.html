@@ -28513,6 +28513,11 @@ document.addEventListener('DOMContentLoaded', () => {
             window.refreshRemoteReadingUnlock(state.studentClass);
         }
     });
+    setTimeout(() => {
+        if (typeof window.refreshRemoteReadingUnlock === 'function') {
+            window.refreshRemoteReadingUnlock(state.studentClass);
+        }
+    }, 600);
 
     const initSafely = (name, fn) => {
         try {
